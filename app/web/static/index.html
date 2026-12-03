@@ -17,7 +17,7 @@
   [hidden] { display: none !important; }
   body { margin: 0; background: var(--bg); color: var(--ink);
          font: 14px/1.5 -apple-system, "Segoe UI", Roboto, Ubuntu, sans-serif; }
-  header { display: flex; align-items: center; gap: 12px; padding: 16px 20px;
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 16px 20px;
            border-bottom: 1px solid var(--line); background: var(--panel); }
   header h1 { font-size: 17px; margin: 0; font-weight: 600; letter-spacing: -.2px; }
   .pill { font-size: 12px; padding: 3px 10px; border-radius: 99px;
@@ -30,6 +30,60 @@
   .hdr-btn { background: var(--accent); color: #fff; text-decoration: none; font-weight: 600;
              font-size: 12.5px; padding: 6px 12px; border-radius: 7px; white-space: nowrap; }
   .hdr-btn:hover { background: #0b5aa8; }
+
+  .views { display: flex; gap: 4px; margin-right: 6px; }
+  .views button { border: 0; background: none; color: var(--dim); padding: 6px 12px; }
+  .views button:hover { background: #232a34; color: var(--ink); }
+  .views button.on { background: #243041; color: var(--ink); }
+  #view-settings { padding: 16px 20px; max-width: 1180px; }
+  #settings .lists { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  #settings .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  #settings .lower { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 900px) { #settings .lists, #settings .lower { grid-template-columns: 1fr; } }
+  @media (max-width: 520px) { #settings .pair { grid-template-columns: 1fr; } }
+  /* Grid cells default to "as wide as their content", which lets one long
+     name push the whole page sideways. */
+  #settings .lists > *, #settings .pair > *, #settings .lower > * { min-width: 0; }
+  #settings .card { margin-bottom: 16px; }
+  #settings .lists label.same { display: flex; margin: 8px 0 2px; font-size: 13px; color: var(--ink);
+    text-transform: none; letter-spacing: 0; }
+  #settings button.pick { display: block; width: 100%; margin-top: 4px; font-size: 13px;
+    text-align: left; color: var(--dim); background: #1c222b; border: 1px dashed var(--line);
+    border-radius: 6px; padding: 6px 8px; }
+  #settings button.pick:hover { color: var(--ink); border-color: var(--accent); }
+
+  #picker { width: min(860px, calc(100vw - 24px)); max-width: none;
+    height: calc(100vh - 48px); max-height: none;
+    padding: 0; color: var(--ink); background: var(--panel); border: 1px solid var(--line);
+    border-radius: 12px; overflow: hidden; }
+  #picker[open] { display: flex; flex-direction: column; }
+  #picker::backdrop { background: rgba(5, 8, 12, .7); }
+  #picker .p-head { padding: 16px 16px 12px; border-bottom: 1px solid var(--line); }
+  #picker h2 { margin: 0 0 12px; font-size: 17px; text-transform: none; letter-spacing: 0; color: var(--ink); }
+  #p-search { width: 100%; font: inherit; color: var(--ink); background: #232a34;
+    border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; font-size: 15px; }
+  #p-search:focus { outline: none; border-color: var(--accent); }
+  #p-list { flex: 1; overflow-y: auto; padding: 6px 8px; }
+  #p-list .empty { padding: 24px 12px; color: var(--dim); text-align: center; }
+  .person { display: flex; align-items: flex-start; gap: 14px; padding: 10px 12px; border-radius: 8px;
+    cursor: pointer; }
+  .person:hover { background: #232a34; }
+  .person.on { background: #1d2b40; }
+  .person.have { cursor: default; opacity: .55; }
+  .person input { flex: none; width: 18px; height: 18px; }
+  .person .face { position: relative; flex: none; width: 60px; height: 60px; border-radius: 50%; font-size: 18px; overflow: hidden;
+    display: grid; place-items: center; background: #2b3542; color: var(--dim); font-weight: 600; }
+  .person .face img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .person .who { min-width: 0; }
+  .person .who { padding-top: 6px; }
+  .person .who b { display: block; font-weight: 600; font-size: 16px; }
+  /* The whole headline, on as many lines as it takes. */
+  .person .who span { display: block; margin-top: 2px; font-size: 14px; line-height: 1.45; color: var(--dim);
+    overflow-wrap: anywhere; }
+  .person input { margin-top: 21px; }
+  #picker .p-foot { display: flex; align-items: center; gap: 8px; padding: 12px 16px;
+    border-top: 1px solid var(--line); }
+  #p-count { flex: 1; color: var(--dim); font-size: 13px; }
 
   main { display: grid; grid-template-columns: 320px 1fr; gap: 16px; padding: 16px 20px; }
   @media (max-width: 800px) { main { grid-template-columns: 1fr; } }
@@ -87,9 +141,9 @@
   .hint { color: var(--dim); font-size: 12px; margin: 8px 0 0; }
   .hint code { background: #232a34; padding: 1px 5px; border-radius: 4px; }
   /* What the four lists add up to right now, in a sentence. */
-  #cfg-rule { margin: 10px 0 0; padding: 9px 11px; border-radius: 7px; font-size: 12.5px;
+  #cfg-rule { margin: 0 0 14px; padding: 9px 11px; border-radius: 7px; font-size: 12.5px;
               background: #16263a; border: 1px solid #1f3a5c; color: #c5d4e6; }
-  #settings .group { margin-top: 14px; padding: 10px 11px 11px; border: 1px solid var(--line);
+  #settings .group { padding: 10px 11px 11px; border: 1px solid var(--line);
                      border-radius: 8px; }
   #settings .group h3 { margin: 0; font-size: 13px; font-weight: 600; }
   #settings .group.allow h3 { color: var(--ok); }
@@ -101,7 +155,7 @@
   #settings .lists textarea, #settings .pacing input { display: block; margin-top: 4px; }
   #settings .pacing { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 10px; }
   #settings .pacing input { width: 100%; }
-  #settings .save { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+  #settings .save { display: flex; align-items: center; gap: 10px; }
   #save-msg { font-size: 12.5px; color: var(--dim); }
   #save-msg.ok { color: var(--ok); } #save-msg.err { color: var(--err); }
 
@@ -122,6 +176,10 @@
 <body>
 <header>
   <h1>LinkediNPD</h1>
+  <nav class="views">
+    <button id="tab-dashboard" class="on">Dashboard</button>
+    <button id="tab-settings">Settings</button>
+  </nav>
   <span class="pill" id="status">connecting</span>
   <span class="pill" id="filter-summary"></span>
   <span style="flex:1"></span>
@@ -148,7 +206,7 @@
   <a id="login-link" target="_blank" rel="noopener">Log in to LinkedIn</a>
 </div>
 
-<main>
+<main id="view-dashboard">
   <section>
     <div class="card">
       <h2>Likes</h2>
@@ -168,42 +226,6 @@
         <code>docker compose stop</code>.</p>
     </div>
 
-    <div class="card" id="settings">
-      <h2>Settings</h2>
-      <label class="row check">
-        <input type="checkbox" id="cfg-skip"> <span>Skip suggested / promoted posts</span>
-      </label>
-      <label class="row check">
-        <input type="checkbox" id="cfg-paused"> <span>Start paused after a restart</span>
-      </label>
-      <p id="cfg-rule"></p>
-      <div class="lists">
-        <div class="group allow">
-          <h3>Only like</h3>
-          <p>Leave both empty to like everyone.</p>
-          <label>Posts written by<textarea id="cfg-poster-allow" wrap="off" spellcheck="false"></textarea></label>
-          <label>Posts liked by<textarea id="cfg-liker-allow" wrap="off" spellcheck="false"></textarea></label>
-        </div>
-        <div class="group block">
-          <h3>Never like</h3>
-          <p>Always wins over the lists above.</p>
-          <label>Posts written by<textarea id="cfg-poster-block" wrap="off" spellcheck="false"></textarea></label>
-          <label>Posts liked by<textarea id="cfg-liker-block" wrap="off" spellcheck="false"></textarea></label>
-        </div>
-      </div>
-      <p class="hint">One name per line. Matched as a case-insensitive substring,
-        so <code>Peter</code> catches <code>Peter Smith</code>.</p>
-      <div class="pacing">
-        <label>Min minutes<input type="number" id="cfg-min" min="1"></label>
-        <label>Max minutes<input type="number" id="cfg-max" min="1"></label>
-        <label>Per day<input type="number" id="cfg-cap" min="1"></label>
-      </div>
-      <div class="save">
-        <button id="btn-save" class="primary">Save settings</button>
-        <span id="save-msg"></span>
-      </div>
-    </div>
-
     <div class="card">
       <h2>Recently liked</h2>
       <table id="recent"><tbody></tbody></table>
@@ -217,6 +239,95 @@
     </div>
   </section>
 </main>
+
+<!-- Settings has its own page: the name lists need room, and the sidebar of
+     the dashboard is no place for four of them. -->
+<div id="view-settings" hidden>
+  <div id="settings">
+    <div class="card">
+      <h2>Who gets a like</h2>
+      <p id="cfg-rule"></p>
+      <div class="lists">
+        <div class="group allow">
+          <h3>Only like</h3>
+          <p>Leave both empty to like everyone.</p>
+          <label class="row check same"><input type="checkbox" id="same-allow" data-a="cfg-poster-allow" data-b="cfg-liker-allow">
+            <span>Same people in both lists</span></label>
+          <div class="pair">
+            <label>Posts written by
+              <button type="button" class="pick" data-for="cfg-poster-allow">+ Add from connections</button>
+              <textarea id="cfg-poster-allow" wrap="off" spellcheck="false"></textarea></label>
+            <label>Posts liked by
+              <button type="button" class="pick" data-for="cfg-liker-allow">+ Add from connections</button>
+              <textarea id="cfg-liker-allow" wrap="off" spellcheck="false"></textarea></label>
+          </div>
+        </div>
+        <div class="group block">
+          <h3>Never like</h3>
+          <p>Always wins over Only like.</p>
+          <label class="row check same"><input type="checkbox" id="same-block" data-a="cfg-poster-block" data-b="cfg-liker-block">
+            <span>Same people in both lists</span></label>
+          <div class="pair">
+            <label>Posts written by
+              <button type="button" class="pick" data-for="cfg-poster-block">+ Add from connections</button>
+              <textarea id="cfg-poster-block" wrap="off" spellcheck="false"></textarea></label>
+            <label>Posts liked by
+              <button type="button" class="pick" data-for="cfg-liker-block">+ Add from connections</button>
+              <textarea id="cfg-liker-block" wrap="off" spellcheck="false"></textarea></label>
+          </div>
+        </div>
+      </div>
+      <p class="hint">One name per line. Add people from your connections, or type any name straight
+        into a list: it is matched as a case-insensitive substring, so <code>Peter</code> catches
+        <code>Peter Smith</code>.</p>
+    </div>
+
+    <div class="lower">
+      <div class="card">
+        <h2>Your connections</h2>
+        <p id="conn-info" class="hint" style="margin-top:0"></p>
+        <button id="btn-fetch">Fetch my connections</button>
+        <p class="hint">Opens your connections page in a second tab of the container's browser and
+          reads the names, a batch every few seconds. Only runs when you press this.</p>
+      </div>
+
+      <div class="card">
+        <h2>Pace and behaviour</h2>
+        <label class="row check">
+          <input type="checkbox" id="cfg-skip"> <span>Skip suggested / promoted posts</span>
+        </label>
+        <label class="row check">
+          <input type="checkbox" id="cfg-paused"> <span>Start paused after a restart</span>
+        </label>
+        <div class="pacing">
+          <label>Min minutes<input type="number" id="cfg-min" min="1"></label>
+          <label>Max minutes<input type="number" id="cfg-max" min="1"></label>
+          <label>Per day<input type="number" id="cfg-cap" min="1"></label>
+        </div>
+      </div>
+    </div>
+
+    <div class="save">
+      <button id="btn-save" class="primary">Save settings</button>
+      <span id="save-msg"></span>
+    </div>
+  </div>
+</div>
+
+<!-- Picker: sits over Settings, lists the fetched connections, adds the ticked
+     ones to whichever list opened it. -->
+<dialog id="picker">
+  <div class="p-head">
+    <h2 id="p-title"></h2>
+    <input type="search" id="p-search" placeholder="Search name or headline" autocomplete="off">
+  </div>
+  <div id="p-list"></div>
+  <div class="p-foot">
+    <span id="p-count"></span>
+    <button type="button" id="p-cancel">Cancel</button>
+    <button type="button" id="p-add" class="primary">Add</button>
+  </div>
+</dialog>
 
 <script>
 // The token arrives in the URL fragment so it never lands in a server log or
@@ -270,6 +381,8 @@ function applyStatus(s) {
   // for logging in - it is how you watch the thing actually work.
   $("btn-view").hidden = !s.novnc_url;
   if (s.novnc_url) $("btn-view").href = s.novnc_url;
+
+  applyConnections(s.connections);
 
   nextActionAt = s.next_action_at;
   $("btn-pause").disabled = s.paused;
@@ -369,8 +482,192 @@ function describeRule() {
 }
 
 for (const id of LISTS) {
-  $(id).addEventListener("input", () => { fitList($(id)); describeRule(); });
+  $(id).addEventListener("input", () => { mirror(id); fitList($(id)); describeRule(); });
 }
+
+// --- one list for both columns ------------------------------------------------
+// Ticking "Same people in both lists" merges a group's two lists and from then
+// on every edit to one lands in the other. Nothing extra is saved: the box
+// comes back ticked whenever the two saved lists are identical.
+const SAME = ["same-allow", "same-block"].map((id) => $(id));
+
+function setList(id, names) {
+  $(id).value = names.join("\n");
+  fitList($(id));
+}
+
+// Copy an edit across if this list is tied to its neighbour.
+function mirror(id) {
+  for (const box of SAME) {
+    if (!box.checked) continue;
+    const { a, b } = box.dataset;
+    if (id === a || id === b) setList(id === a ? b : a, $(id).value.split("\n"));
+  }
+}
+
+function detectSame() {
+  for (const box of SAME) {
+    const a = lines(box.dataset.a), b = lines(box.dataset.b);
+    box.checked = a.length > 0 && a.join("\n").toLowerCase() === b.join("\n").toLowerCase();
+  }
+}
+
+for (const box of SAME) {
+  box.addEventListener("change", () => {
+    if (!box.checked) return;
+    const { a, b } = box.dataset;
+    const merged = lines(a);
+    const seen = new Set(merged.map((v) => v.toLowerCase()));
+    for (const name of lines(b)) if (!seen.has(name.toLowerCase())) merged.push(name);
+    setList(a, merged);
+    setList(b, merged);
+    describeRule();
+  });
+}
+
+// --- views ------------------------------------------------------------------
+function showView(name) {
+  for (const v of ["dashboard", "settings"]) {
+    $("view-" + v).hidden = v !== name;
+    $("tab-" + v).classList.toggle("on", v === name);
+  }
+  // The list boxes cannot be measured while their page is hidden.
+  if (name === "settings") LISTS.forEach((id) => fitList($(id)));
+}
+$("tab-dashboard").onclick = () => showView("dashboard");
+$("tab-settings").onclick = () => showView("settings");
+
+// --- connections picker -----------------------------------------------------
+let people = [];
+let fetchWasRunning = false;
+
+async function loadPeople() {
+  const res = await fetch("/api/connections", { headers: { "X-Token": token } });
+  if (res.ok) people = (await res.json()).people;
+}
+
+const LIST_NAMES = {
+  "cfg-poster-allow": "Only like · posts written by",
+  "cfg-liker-allow": "Only like · posts liked by",
+  "cfg-poster-block": "Never like · posts written by",
+  "cfg-liker-block": "Never like · posts liked by",
+};
+const picker = $("picker");
+let pickFor = "";            // id of the list the picker was opened from
+let picked = new Set();      // names ticked so far, kept across searches
+
+function initials(name) {
+  return name.split(/\s+/).map((w) => w[0] || "").join("").slice(0, 2).toUpperCase();
+}
+
+function personRow(p, have) {
+  const row = document.createElement("label");
+  row.className = "person" + (have ? " have" : "") + (picked.has(p.name) ? " on" : "");
+  const box = document.createElement("input");
+  box.type = "checkbox";
+  box.checked = have || picked.has(p.name);
+  box.disabled = have;
+  box.onchange = () => {
+    if (box.checked) picked.add(p.name); else picked.delete(p.name);
+    row.classList.toggle("on", box.checked);
+    pickerCount();
+  };
+  const face = document.createElement("span");
+  face.className = "face";
+  face.append(initials(p.name));
+  if (p.photo) {
+    // LinkedIn's photo links expire; the initials stay if one no longer loads.
+    // It has to be in the page to load at all: a lazy image that is not
+    // attached never starts. It sits on top of the initials once it arrives.
+    const img = new Image();
+    img.referrerPolicy = "no-referrer";
+    img.loading = "lazy";
+    img.alt = "";
+    img.onerror = () => img.remove();
+    img.src = p.photo;
+    face.appendChild(img);
+  }
+  const who = document.createElement("span");
+  who.className = "who";
+  const name = document.createElement("b");
+  name.textContent = p.name;
+  const headline = document.createElement("span");
+  headline.textContent = have ? "Already on this list" : p.headline;
+  who.append(name, headline);
+  row.append(box, face, who);
+  return row;
+}
+
+function pickerCount() {
+  $("p-count").textContent = picked.size ? `${picked.size} selected` : "Tick the people to add";
+  $("p-add").disabled = picked.size === 0;
+  $("p-add").textContent = picked.size ? `Add ${picked.size}` : "Add";
+}
+
+function renderPicker() {
+  const q = $("p-search").value.trim().toLowerCase();
+  const have = new Set(lines(pickFor).map((v) => v.toLowerCase()));
+  const list = $("p-list");
+  list.replaceChildren();
+  const shown = people.filter((p) => !q || (p.name + " " + p.headline).toLowerCase().includes(q));
+  for (const p of shown) list.appendChild(personRow(p, have.has(p.name.toLowerCase())));
+  if (!shown.length) {
+    const empty = document.createElement("p");
+    empty.className = "empty";
+    empty.textContent = people.length
+      ? "Nobody matches. A name that is not a connection can be typed straight into the list."
+      : "No connections yet. Press “Fetch my connections” further down this page first.";
+    list.appendChild(empty);
+  }
+  pickerCount();
+}
+
+function openPicker(listId) {
+  pickFor = listId;
+  picked = new Set();
+  $("p-title").textContent = "Add to: " + LIST_NAMES[listId];
+  $("p-search").value = "";
+  renderPicker();
+  picker.showModal();
+  $("p-list").scrollTop = 0;
+}
+
+for (const button of document.querySelectorAll("button.pick")) {
+  button.onclick = () => openPicker(button.dataset.for);
+}
+$("p-search").addEventListener("input", renderPicker);
+$("p-cancel").onclick = () => picker.close();
+// A click on the dimmed page around the dialog closes it too.
+picker.addEventListener("click", (e) => { if (e.target === picker) picker.close(); });
+$("p-add").onclick = () => {
+  // Added in the order the connections are listed, not the order of ticking.
+  const adding = people.map((p) => p.name).filter((n) => picked.has(n));
+  setList(pickFor, [...lines(pickFor), ...adding]);
+  mirror(pickFor);
+  describeRule();
+  picker.close();
+};
+
+function applyConnections(c) {
+  let text = c.count
+    ? `${c.count} names, fetched ${new Date(c.fetched_at * 1000).toLocaleString()}.`
+    : "Not fetched yet. The lists still work; you just type the names yourself.";
+  if (c.running) text = `Fetching\u2026 ${c.found}${c.total ? " of " + c.total : ""} names so far.`;
+  else if (c.total > c.found && c.found) text += ` LinkedIn counts ${c.total} but its list showed ${c.found}.`;
+  else if (c.error) text += ` Last fetch failed: ${c.error}.`;
+  $("conn-info").textContent = text;
+  $("btn-fetch").disabled = c.running;
+  $("btn-fetch").textContent = c.count ? "Fetch again" : "Fetch my connections";
+  // Refresh the suggestions once a fetch finishes.
+  if (fetchWasRunning && !c.running) loadPeople();
+  fetchWasRunning = c.running;
+}
+
+$("btn-fetch").onclick = async () => {
+  const res = await fetch("/api/connections/fetch", { method: "POST", headers: { "X-Token": token } });
+  if (res.ok) applyStatus(await res.json());
+  else $("conn-info").textContent = "Cannot fetch: " + ((await res.json().catch(() => ({}))).detail || res.status);
+};
 
 function fillSettings(c) {
   $("cfg-skip").checked = c.filters.skip_suggested;
@@ -383,6 +680,7 @@ function fillSettings(c) {
   $("cfg-max").value = Math.round(c.pacing.max_seconds_between_likes / 60);
   $("cfg-cap").value = c.pacing.max_likes_per_day;
   LISTS.forEach((id) => fitList($(id)));
+  detectSame();
   describeRule();
 }
 
@@ -428,6 +726,7 @@ $("btn-save").onclick = saveSettings;
 
 connect();
 loadSettings();
+loadPeople();
 </script>
 </body>
 </html>

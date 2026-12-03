@@ -23,6 +23,10 @@ STATIC_DIR = Path(__file__).parent / "static"
 def create_app(engine, store, token: str, novnc_url: str = "") -> FastAPI:
     app = FastAPI(title="LinkediNPD", docs_url=None, redoc_url=None)
 
+    # A running fetch is only referenced from here; without the reference the
+    # event loop is free to drop the task half-way.
+    fetches: set = set()
+
     def snapshot() -> dict:
         """Engine state plus the login link, which only the engine's host
         knows how to build."""
@@ -88,8 +92,24 @@ def create_app(engine, store, token: str, novnc_url: str = "") -> FastAPI:
         engine.apply_config(cfg)
         return JSONResponse(config_module.as_dict(cfg))
 
+    @app.get("/api/connections")
+    async def connections(x_token: str | None = Header(default=None)):
+        check(x_token)
+        return JSONResponse({"people": store.connections()})
+
+    @app.post("/api/connections/fetch")
+    async def fetch_connections(x_token: str | None = Header(default=None)):
+        """Start reading the connection list; progress rides on the status."""
+        check(x_token)
+        reason = engine.can_fetch_connections()
+        if reason:
+            raise HTTPException(status_code=409, detail=reason)
+        fetches.add(task := asyncio.create_task(engine.fetch_connections()))
+        task.add_done_callback(fetches.discard)
+        return JSONResponse(snapshot())
+
     @app.get("/api/debug/page")
-    async def debug_page(x_token: str | None = Header(default=None)):
+    async def debug_page(which: str = "", x_token: str | None = Header(default=None)):
         """Raw HTML of whatever the engine's browser is showing right now.
 
         Exists purely so that the next time LinkedIn reshuffles its markup the
@@ -98,7 +118,8 @@ def create_app(engine, store, token: str, novnc_url: str = "") -> FastAPI:
         public.
         """
         check(x_token)
-        html = await engine.page_html()
+        # ?which=connections: the connections tab as the last fetch left it.
+        html = await (engine.connections_html() if which == "connections" else engine.page_html())
         if not html:
             raise HTTPException(status_code=503, detail="page not ready, try again")
         return PlainTextResponse(html, media_type="text/html; charset=utf-8")

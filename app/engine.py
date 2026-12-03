@@ -29,6 +29,9 @@ PAUSED = "paused"
 STOPPED = "stopped"
 ERROR = "error"
 
+# Upper bound on batches read in one connections fetch (a few seconds each).
+MAX_CONNECTION_ROUNDS = 400
+
 
 class Engine:
     def __init__(self, config, store):
@@ -49,6 +52,12 @@ class Engine:
         self._skip_wait = asyncio.Event()
 
         self._page = None
+        # The browser context, kept so a connections fetch can open its own tab.
+        self._context = None
+        # Progress of the connections fetch, for the dashboard.
+        self._fetch = {"running": False, "found": 0, "total": 0, "error": ""}
+        # HTML of the connections tab at the end of the last fetch (memory only).
+        self._connections_html = ""
 
     # -- controls the web API calls -----------------------------------------
 
@@ -126,7 +135,105 @@ class Engine:
             "max_likes_per_day": self.config.pacing.max_likes_per_day,
             "filter_summary": self._filter_summary(self.config.filters),
             "recent_likes": self.store.recent_likes(20),
+            "connections": {
+                "count": len(self.store.connection_names()),
+                "fetched_at": self.store.connections_fetched_at(),
+                **self._fetch,
+            },
         }
+
+    # -- connections ---------------------------------------------------------
+
+    def can_fetch_connections(self) -> str:
+        """Empty when a fetch can start, otherwise the reason it cannot."""
+        if self._fetch["running"]:
+            return "already fetching"
+        if self._context is None:
+            return "the browser is not up yet, try again in a minute"
+        if self.status == NEEDS_LOGIN:
+            return "LinkedIn is not logged in"
+        return ""
+
+    async def fetch_connections(self) -> None:
+        """Read the user's connection list in a second tab.
+
+        Runs only when asked for from the dashboard. A separate tab, so the
+        feed tab and whatever pass is in progress are left exactly as they
+        are. Same unhurried pace as everything else here: a few seconds per
+        batch, and it stops once the list stops growing.
+        """
+        self._fetch = {"running": True, "found": 0, "total": 0, "error": ""}
+        self.store.log("Fetching your connections list", "info")
+        people: dict[str, dict] = {}
+        complete = False
+        page = None
+        try:
+            page = await self._context.new_page()
+            await page.goto(feed.CONNECTIONS_URL, wait_until="domcontentloaded", timeout=60000)
+            await page.wait_for_timeout(6000)
+            if await feed.session_state(page, self.config.selectors) == feed.LOGGED_OUT:
+                raise RuntimeError("LinkedIn is not logged in")
+
+            total = self._fetch["total"] = await feed.connections_total(page)
+            idle_rounds = 0
+            for _ in range(MAX_CONNECTION_ROUNDS):
+                if self._stopping:
+                    break
+                before = len(people)
+                for profile, seen in (await feed.read_connections(page)).items():
+                    # Keep a photo from an earlier look if this one has none.
+                    old = people.get(profile, {})
+                    people[profile] = {k: seen[k] or old.get(k, "") for k in seen}
+                self._fetch["found"] = len(people)
+                idle_rounds = idle_rounds + 1 if len(people) == before else 0
+                # Several looks in a row with nothing new: that was the end.
+                # Wait longer while the page's own total says more are due.
+                if idle_rounds >= (4 if len(people) >= total else 10):
+                    complete = True
+                    break
+                await feed.load_more_connections(page)
+                await page.wait_for_timeout(random.uniform(2500, 4500))
+            self._connections_html = await page.content()
+        except Exception as exc:
+            self._fetch["error"] = str(exc).splitlines()[0][:200]
+        finally:
+            if page is not None:
+                try:
+                    await page.close()
+                except Exception:
+                    pass
+            # The new tab took the window; hand it back to the feed.
+            if self._page is not None:
+                try:
+                    await self._page.bring_to_front()
+                except Exception:
+                    pass
+
+        if people:
+            self.store.save_connections(people, complete)
+        if self._fetch["error"]:
+            self.store.log(
+                f"Connections fetch failed after {len(people)} names: {self._fetch['error']}", "error"
+            )
+        elif not people:
+            self._fetch["error"] = "no connections found on the page"
+            self.store.log(
+                "Connections fetch found nobody. LinkedIn has probably changed that "
+                "page; /api/debug/page?which=connections has what it looked like.",
+                "error",
+            )
+        else:
+            total = self._fetch["total"]
+            note = "" if complete else " (stopped before the end of the list)"
+            if complete and total > len(people):
+                # Seen in practice: the header counts a few people the list
+                # never shows, most likely closed or hidden accounts.
+                note = f"; LinkedIn counts {total} but lists only these"
+            self.store.log(f"Fetched {len(people)} connections{note}", "info")
+        self._fetch["running"] = False
+
+    async def connections_html(self) -> str:
+        return self._connections_html
 
     # -- internal helpers ----------------------------------------------------
 
@@ -283,6 +390,7 @@ class Engine:
                 args=["--disable-blink-features=AutomationControlled", "--no-sandbox"],
             )
             try:
+                self._context = context
                 page = context.pages[0] if context.pages else await context.new_page()
                 self._page = page
 
@@ -305,6 +413,7 @@ class Engine:
             finally:
                 self.next_action_at = None
                 self._page = None
+                self._context = None
                 self.store.log("Engine stopped", "warn")
                 await context.close()
 

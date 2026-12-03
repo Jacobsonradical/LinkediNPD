@@ -35,6 +35,15 @@ CREATE TABLE IF NOT EXISTS events (
 );
 
 CREATE INDEX IF NOT EXISTS idx_liked_at ON liked_posts (liked_at);
+
+-- The user's own connections, fetched on request, to pick names from.
+CREATE TABLE IF NOT EXISTS connections (
+    profile    TEXT PRIMARY KEY,
+    name       TEXT NOT NULL,
+    headline   TEXT NOT NULL DEFAULT '',
+    photo      TEXT NOT NULL DEFAULT '',
+    seen_at    REAL NOT NULL
+);
 """
 
 
@@ -48,6 +57,13 @@ class Store:
         self._db = sqlite3.connect(self.path, check_same_thread=False)
         self._db.row_factory = sqlite3.Row
         self._db.executescript(SCHEMA)
+        # Installs that fetched connections before headlines and photos were kept.
+        have = {row[1] for row in self._db.execute("PRAGMA table_info(connections)")}
+        for column in ("headline", "photo"):
+            if column not in have:
+                self._db.execute(
+                    f"ALTER TABLE connections ADD COLUMN {column} TEXT NOT NULL DEFAULT ''"
+                )
         self._db.commit()
         self._lock = asyncio.Lock()
 
@@ -88,6 +104,43 @@ class Store:
             (limit,),
         ).fetchall()
         return [dict(r) for r in rows]
+
+    # -- connections ---------------------------------------------------------
+
+    def save_connections(self, people: dict[str, dict], complete: bool) -> None:
+        """Store what one fetch read: profile -> name, headline, photo.
+
+        A fetch that reached the end of the list replaces what was there, so
+        people who are no longer connections drop out. One that was cut short
+        only adds to it - half a list must not wipe a full one.
+        """
+        now = time.time()
+        if complete:
+            self._db.execute("DELETE FROM connections")
+        self._db.executemany(
+            "INSERT OR REPLACE INTO connections (profile, name, headline, photo, seen_at) "
+            "VALUES (?, ?, ?, ?, ?)",
+            [
+                (profile, p["name"], p.get("headline", ""), p.get("photo", ""), now)
+                for profile, p in people.items()
+            ],
+        )
+        self._db.commit()
+
+    def connection_names(self) -> list[str]:
+        rows = self._db.execute(
+            "SELECT DISTINCT name FROM connections ORDER BY name COLLATE NOCASE"
+        ).fetchall()
+        return [r[0] for r in rows]
+
+    def connections(self) -> list[dict]:
+        rows = self._db.execute(
+            "SELECT name, headline, photo FROM connections ORDER BY name COLLATE NOCASE"
+        ).fetchall()
+        return [dict(r) for r in rows]
+
+    def connections_fetched_at(self) -> float | None:
+        return self._db.execute("SELECT MAX(seen_at) FROM connections").fetchone()[0]
 
     # -- event log -----------------------------------------------------------
 

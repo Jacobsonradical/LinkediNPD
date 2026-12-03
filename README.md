@@ -53,7 +53,7 @@ Names match as case-insensitive substrings, so `Peter` catches `Peter Smith` —
 and also `Ann Peterson`, so keep them specific enough to mean what you want.
 
 Mind the first rule: clearing both allow lists switches to liking everything.
-The Settings card spells out what the lists currently add up to before you
+The Settings page spells out what the lists currently add up to before you
 save.
 
 ---
@@ -104,7 +104,8 @@ is kept in a Docker volume; you will not do this again unless LinkedIn signs
 you out.
 
 The engine starts **paused** so nothing is liked before you have set your
-filters. Use the **Settings** card, then click **Resume**.
+filters. Open **Settings** at the top of the page, then come back and click
+**Resume**.
 
 ### The dashboard
 
@@ -115,10 +116,25 @@ Everything happens here:
 - **Controls** — **Pause**, **Resume**, **Like now** (skip the wait). Pause is
   the everyday stop; to shut the whole thing down use `sudo docker compose stop`,
   and `sudo docker compose up -d` to bring it back.
-- **Settings** — the four name lists (one per line), skip suggested,
-  start paused, minutes between likes, daily cap. **Save** validates first and
-  refuses anything the engine would refuse at startup; the change applies from
-  the next post, no restart.
+
+**Settings** is its own page, reached from the top bar:
+
+- **Who gets a like** — the four name lists, one name per line. **+ Add from
+  connections** above a list opens a picker over the page: photo, name and
+  headline of each connection, a search box, tick as many as you like and add
+  them in one go. Anyone else can be typed straight into the list. Tick **Same
+  people in both lists** when the two lists of a group should match: they are
+  merged, and from then on a name added to one is added to the other.
+- **Your connections** — **Fetch my connections** opens your connections page
+  in a second tab of the container's browser and reads names, headlines and photo links, a batch
+  every few seconds (about two minutes for 250 people). It only runs when you
+  press it; press it again after you have added people. LinkedIn's own total
+  can be a few higher than the list it actually shows.
+- **Pace and behaviour** — skip suggested, start paused, minutes between
+  likes, daily cap.
+
+**Save** validates first and refuses anything the engine would refuse at
+startup; the change applies from the next post, no restart.
 - **Live events** — one entry per post seen, in a fixed shape:
 
   ```
@@ -137,7 +153,7 @@ Everything happens here:
 
 ## Configuring
 
-The Settings card on the dashboard writes `config/config.yml`. You can also edit
+The Settings page writes `config/config.yml`. You can also edit
 that file by hand — it is mounted into the container, so a restart is enough,
 no rebuild:
 

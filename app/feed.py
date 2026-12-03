@@ -536,3 +536,83 @@ _OVERLAY_JS = """([title, sub]) => {
 async def overlay(page, title: str | None, sub: str = "") -> None:
     """Show (or, with title=None, remove) the big status banner on the page."""
     await page.evaluate(_OVERLAY_JS, [title, sub])
+
+
+# --- the user's own connection list ----------------------------------------
+# Read on request only (a button on the dashboard), so the Settings lists can
+# offer names to pick instead of making people type them.
+
+CONNECTIONS_URL = "https://www.linkedin.com/mynetwork/invite-connect/connections/"
+
+# One entry per profile in the list. Class names on this page are hashed like
+# everywhere else, so this leans on the one thing that cannot change: a
+# connection is a link to /in/<someone>/. Each card links the profile twice
+# (photo, then name + headline). The name is the first line of the link that
+# carries text; the headline is the next line of the card that is neither the
+# name nor one of the card's own labels. Photos load as the card scrolls into
+# view, so a later look can fill in what an earlier one missed.
+_CONNECTIONS_JS = """() => {
+  const scope = document.querySelector("main") || document.body;
+  const key = (a) => {
+    try { const m = new URL(a.href).pathname.match(/^\\/in\\/[^\\/]+/); return m ? m[0] : ""; }
+    catch (e) { return ""; }
+  };
+  const rows = (el) => (el.innerText || "").split("\\n").map((t) => t.trim()).filter(Boolean);
+  const label = /^(connected on|message$|connect$|follow$|remove connection)/i;
+  const links = [...scope.querySelectorAll('a[href*="/in/"]')];
+  const people = {};
+  for (const a of links) {
+    const k = key(a);
+    if (!k) continue;
+    const p = people[k] || (people[k] = { name: "", headline: "", photo: "" });
+    const img = a.querySelector("img");
+    if (img && /^https?:/.test(img.currentSrc || img.src || "")) p.photo = img.currentSrc || img.src;
+    const text = rows(a);
+    if (!text.length || p.name) continue;
+    p.name = text[0];
+    // The card: the widest ancestor that holds no other person's link.
+    let card = a;
+    while (card.parentElement && card.parentElement !== scope &&
+           [...card.parentElement.querySelectorAll('a[href*="/in/"]')].every((o) => key(o) === k)) {
+      card = card.parentElement;
+    }
+    p.headline = rows(card).find((t) => t !== p.name && !label.test(t)) || "";
+  }
+  for (const k of Object.keys(people)) if (!people[k].name) delete people[k];
+  return people;
+}"""
+
+# Bring the last card into view so the list fetches its next batch, and press
+# a "show more" style button if the page ends in one instead.
+_CONNECTIONS_MORE_JS = """() => {
+  const scope = document.querySelector("main") || document.body;
+  const links = scope.querySelectorAll('a[href*="/in/"]');
+  if (links.length) links[links.length - 1].scrollIntoView({ block: "center" });
+  window.scrollBy(0, 600);
+  for (const b of scope.querySelectorAll("button")) {
+    if (/^(show|load) more/i.test((b.innerText || "").trim())) { b.click(); return true; }
+  }
+  return false;
+}"""
+
+
+# The page heads the list with its own total ("257" over "connections").
+_CONNECTIONS_TOTAL_JS = """() => {
+  const scope = document.querySelector("main") || document.body;
+  const m = (scope.innerText || "").match(/([\\d,.]+)\\s+connections?\\b/i);
+  return m ? parseInt(m[1].replace(/[,.]/g, ""), 10) : 0;
+}"""
+
+
+async def connections_total(page) -> int:
+    """How many connections LinkedIn says there are, 0 if it does not say."""
+    return await page.evaluate(_CONNECTIONS_TOTAL_JS)
+
+
+async def read_connections(page) -> dict[str, dict]:
+    """Profile path -> name, headline and photo URL, for every card loaded."""
+    return await page.evaluate(_CONNECTIONS_JS)
+
+
+async def load_more_connections(page) -> None:
+    await page.evaluate(_CONNECTIONS_MORE_JS)
