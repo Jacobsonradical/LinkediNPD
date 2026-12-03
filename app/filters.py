@@ -70,7 +70,7 @@ def decide(post: Post, f) -> Decision:
     """Apply the filter rules to one post. `f` is a config.Filters.
 
     Order matters, and it goes cheapest and most certain first:
-    structural facts, then block lists, then the mode-specific rule.
+    structural facts, then block lists, then the allow lists.
     """
     # --- structural: nothing to do with the user's preferences ---------------
     if post.already_liked:
@@ -80,9 +80,9 @@ def decide(post: Post, f) -> Decision:
     if f.skip_suggested and post.is_suggested:
         return Decision(False, "suggested or promoted content")
 
-    # --- block lists win everywhere, including stalk mode --------------------
+    # --- block lists always win ----------------------------------------------
     # Someone on a block list should never be liked, whatever else matches.
-    # Doing this before the mode check is what makes that promise hold.
+    # Doing this before the allow lists is what makes that promise hold.
     hit = _matches_any(post.author, f.poster_block)
     if hit:
         return Decision(False, f"poster matches block list entry {hit!r}")
@@ -91,26 +91,19 @@ def decide(post: Post, f) -> Decision:
     if hit:
         return Decision(False, f"liker {hit[0]!r} matches block list entry {hit[1]!r}")
 
-    # --- mode-specific -------------------------------------------------------
-    if f.mode == "all":
-        return Decision(True, "mode 'all'")
+    # --- allow lists ---------------------------------------------------------
+    # There is no mode switch. Empty allow lists mean "everyone who is not
+    # blocked"; as soon as either list has a name on it, only those people
+    # count - as the poster, or as someone who reacted to the post.
+    if not (f.poster_allow or f.liker_allow):
+        return Decision(True, "not blocked, and the allow lists are empty")
 
-    if f.mode == "except":
-        # Blocks already handled above, so anything still standing is a yes.
-        return Decision(True, "mode 'except', nothing blocked it")
+    hit = _matches_any(post.author, f.poster_allow)
+    if hit:
+        return Decision(True, f"poster matches allow list entry {hit!r}")
 
-    if f.mode == "stalk":
-        hit = _matches_any(post.author, f.poster_allow)
-        if hit:
-            return Decision(True, f"poster matches allow list entry {hit!r}")
+    hit = _first_match(post.likers, f.liker_allow)
+    if hit:
+        return Decision(True, f"liker {hit[0]!r} matches allow list entry {hit[1]!r}")
 
-        hit = _first_match(post.likers, f.liker_allow)
-        if hit:
-            return Decision(
-                True, f"liker {hit[0]!r} matches allow list entry {hit[1]!r}"
-            )
-
-        return Decision(False, "mode 'stalk' and nobody on the allow lists")
-
-    # config.load() rejects unknown modes, so this is unreachable in practice.
-    return Decision(False, f"unknown mode {f.mode!r}")
+    return Decision(False, "nobody on the allow lists")

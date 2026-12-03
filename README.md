@@ -23,28 +23,38 @@ browser. There is no LinkedIn API for this, so it drives a real Chromium.
 - Reloads the feed and starts again from the top when it runs out.
 - Remembers your LinkedIn session, so you log in once.
 
-### Three ways to filter
+### Choosing what gets liked
 
-Set `mode` in `config/config.yml`:
+There are four name lists and no mode to pick:
 
-| Mode | What it does |
+| List | Meaning |
 |---|---|
-| `all` | Like everything the feed shows. |
-| `except` | Like everything **except** the people on your block lists. |
-| `stalk` | Like **nothing except** the people on your allow lists. |
+| `poster_allow` | Only like posts **written by** these people. |
+| `liker_allow` | Only like posts **liked by** these people. |
+| `poster_block` | Never like posts written by these people. |
+| `liker_block` | Never like posts these people have liked. |
 
-Each mode reads four name lists — `poster_allow`, `poster_block`,
-`liker_allow`, `liker_block`. Posters are who wrote the post; likers are the
-people named in the grey line above it ("Peter Smith and 3 others like this").
+Posters are who wrote the post; likers are the people named in the grey line
+above it ("Peter Smith and 3 others like this").
 
-So `mode: stalk` with `liker_allow: ["Peter"]` means *only like what Peter has
-liked*. And `mode: except` with `poster_block: ["Recruiter Bob"]` means *like
-everything, but never Bob*.
+- **Both allow lists empty:** everything in the feed is liked, minus the block
+  lists.
+- **A name on either allow list:** only posts by someone on `poster_allow`, or
+  liked by someone on `liker_allow`, are liked. The two lists work side by
+  side, so you can follow some people's own posts and other people's likes at
+  the same time.
+- **Block always beats allow.** If someone is on a block list the post is not
+  liked, whatever else matches.
 
-**Block always beats allow**, in every mode. If someone is on a block list they
-will not be liked, whatever else matches. Names match as case-insensitive
-substrings, so `Peter` catches `Peter Smith` — and also `Ann Peterson`, so keep
-them specific enough to mean what you want.
+So `liker_allow: ["Peter"]` means *only like what Peter has liked*, and adding
+`poster_block: ["Recruiter Bob"]` means *but never Bob's posts, even then*.
+
+Names match as case-insensitive substrings, so `Peter` catches `Peter Smith` —
+and also `Ann Peterson`, so keep them specific enough to mean what you want.
+
+Mind the first rule: clearing both allow lists switches to liking everything.
+The Settings card spells out what the lists currently add up to before you
+save.
 
 ---
 
@@ -96,7 +106,7 @@ Everything happens here:
 - **Controls** — **Pause**, **Resume**, **Like now** (skip the wait). Pause is
   the everyday stop; to shut the whole thing down use `docker compose stop`,
   and `docker compose up -d` to bring it back.
-- **Settings** — mode, the four name lists (one per line), skip suggested,
+- **Settings** — the four name lists (one per line), skip suggested,
   start paused, minutes between likes, daily cap. **Save** validates first and
   refuses anything the engine would refuse at startup; the change applies from
   the next post, no restart.
@@ -130,7 +140,6 @@ docker compose restart
 
 ```yaml
 filters:
-  mode: stalk
   liker_allow: ["Peter", "Anna Jones"]
   poster_block: ["Recruiter Bob"]
   skip_suggested: true
@@ -209,10 +218,10 @@ playwright install chromium
 pytest
 ```
 
-The tests run without Docker and without touching LinkedIn. `tests/fixtures/
-feed.html` is a stand-in feed page built to match `config/selectors.yml`, so the
-scan-and-filter path is covered end to end, and the filter rules themselves are
-tested against every mode.
+The tests run without Docker and without touching LinkedIn. The pages in
+`tests/fixtures/` are stand-in feeds built to match `config/selectors.yml`, so
+the scan-and-filter path is covered end to end, and the filter rules themselves
+are tested against every combination of the lists.
 
 Layout:
 

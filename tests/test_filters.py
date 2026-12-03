@@ -1,5 +1,6 @@
 """Filter rules. This is the logic that decides what gets liked, so it gets the
-most attention: every mode, and every way a block can override an allow.
+most attention: every combination of the lists, and every way a block can
+override an allow.
 """
 
 import pytest
@@ -11,7 +12,6 @@ from app.filters import Post, decide
 def f(**kw):
     """Filters with the defaults the tests care about, overridden per case."""
     base = dict(
-        mode="except",
         poster_allow=[],
         poster_block=[],
         liker_allow=[],
@@ -28,53 +28,48 @@ def post(**kw):
     return Post(**base)
 
 
-# --- structural rules, independent of mode ---------------------------------
+# --- structural rules, whatever the lists say ------------------------------
 
-@pytest.mark.parametrize("mode", ["all", "except", "stalk"])
-def test_already_liked_is_never_liked_again(mode):
-    d = decide(post(already_liked=True), f(mode=mode, poster_allow=["Peter"]))
+@pytest.mark.parametrize("lists", [{}, {"poster_allow": ["Peter"]}, {"liker_allow": ["Peter"]}])
+def test_already_liked_is_never_liked_again(lists):
+    d = decide(post(already_liked=True), f(**lists))
     assert d.like is False
     assert "already liked" in d.reason
 
 
-@pytest.mark.parametrize("mode", ["all", "except", "stalk"])
-def test_card_without_like_button_is_skipped(mode):
-    d = decide(post(likeable=False), f(mode=mode, poster_allow=["Peter"]))
+@pytest.mark.parametrize("lists", [{}, {"poster_allow": ["Peter"]}, {"liker_allow": ["Peter"]}])
+def test_card_without_like_button_is_skipped(lists):
+    d = decide(post(likeable=False), f(**lists))
     assert d.like is False
 
 
 def test_suggested_is_skipped_when_configured():
-    assert decide(post(is_suggested=True), f(mode="all")).like is False
+    assert decide(post(is_suggested=True), f()).like is False
 
 
 def test_suggested_is_liked_when_the_user_allows_it():
-    assert decide(post(is_suggested=True), f(mode="all", skip_suggested=False)).like
+    assert decide(post(is_suggested=True), f(skip_suggested=False)).like
 
 
-# --- mode: all --------------------------------------------------------------
+# --- empty allow lists: everyone not blocked --------------------------------
 
-def test_mode_all_likes_an_ordinary_post():
-    assert decide(post(), f(mode="all")).like
+def test_empty_allow_lists_like_an_ordinary_post():
+    d = decide(post(), f())
+    assert d.like
+    assert "allow lists are empty" in d.reason
 
 
-def test_mode_all_still_respects_the_block_list():
-    """A block list entry has to win even in the most permissive mode."""
-    d = decide(post(author="Peter Smith"), f(mode="all", poster_block=["Peter"]))
+def test_empty_allow_lists_like_anyone_not_blocked():
+    assert decide(post(author="Anna Jones"), f(poster_block=["Peter"])).like
+
+
+def test_block_list_stops_the_named_poster():
+    d = decide(post(author="Peter Smith"), f(poster_block=["Peter"]))
     assert d.like is False
     assert "block list" in d.reason
 
 
-# --- mode: except -----------------------------------------------------------
-
-def test_mode_except_likes_anyone_not_blocked():
-    assert decide(post(author="Anna Jones"), f(poster_block=["Peter"])).like
-
-
-def test_mode_except_blocks_the_named_poster():
-    assert decide(post(author="Peter Smith"), f(poster_block=["Peter"])).like is False
-
-
-def test_mode_except_blocks_on_a_liker():
+def test_block_list_stops_a_post_on_its_liker():
     d = decide(
         post(author="Anna Jones", likers=["Peter Smith"]), f(liker_block=["Peter"])
     )
@@ -82,49 +77,77 @@ def test_mode_except_blocks_on_a_liker():
     assert "liker" in d.reason
 
 
-# --- mode: stalk (the "only like these people" case) ------------------------
+# --- allow lists in use: only those people ----------------------------------
 
-def test_mode_stalk_likes_a_post_by_someone_on_the_allow_list():
-    d = decide(post(author="Peter Smith"), f(mode="stalk", poster_allow=["Peter"]))
+def test_allowed_poster_is_liked():
+    d = decide(post(author="Peter Smith"), f(poster_allow=["Peter"]))
     assert d.like
     assert "allow list" in d.reason
 
 
-def test_mode_stalk_ignores_everyone_else():
-    d = decide(post(author="Anna Jones"), f(mode="stalk", poster_allow=["Peter"]))
+def test_everyone_else_is_ignored_once_an_allow_list_is_used():
+    d = decide(post(author="Anna Jones"), f(poster_allow=["Peter"]))
     assert d.like is False
     assert "nobody on the allow lists" in d.reason
 
 
-def test_mode_stalk_likes_what_the_watched_person_liked():
+def test_post_liked_by_a_watched_person_is_liked():
     """The headline case from the brief: only like what Peter has liked."""
     d = decide(
         post(author="Someone Random", likers=["Peter Smith"]),
-        f(mode="stalk", liker_allow=["Peter"]),
+        f(liker_allow=["Peter"]),
     )
     assert d.like
     assert "Peter Smith" in d.reason
 
 
-def test_mode_stalk_block_beats_allow():
+def test_one_allow_list_alone_already_narrows_things_down():
+    """A name on liker_allow is enough: an unrelated poster no longer counts,
+    even though poster_allow itself is empty."""
+    d = decide(post(author="Anna Jones", likers=["Bob Brown"]), f(liker_allow=["Peter"]))
+    assert d.like is False
+
+
+def test_both_allow_lists_work_side_by_side():
+    """Follow some people's own posts and other people's likes at once."""
+    lists = f(poster_allow=["Anna"], liker_allow=["Peter"], poster_block=["Bob"])
+    # Anna wrote it.
+    assert decide(post(author="Anna Jones"), lists).like
+    # Peter liked it.
+    assert decide(post(author="Someone Random", likers=["Peter Smith"]), lists).like
+    # Neither.
+    assert decide(post(author="Someone Random", likers=["Carol White"]), lists).like is False
+    # Peter liked it, but Bob wrote it.
+    assert decide(post(author="Bob Brown", likers=["Peter Smith"]), lists).like is False
+
+
+def test_block_beats_allow():
     """Blocked poster wins even though a watched liker matched."""
     d = decide(
         post(author="Blocked Guy", likers=["Peter Smith"]),
-        f(mode="stalk", liker_allow=["Peter"], poster_block=["Blocked Guy"]),
+        f(liker_allow=["Peter"], poster_block=["Blocked Guy"]),
     )
     assert d.like is False
     assert "block list" in d.reason
 
 
+def test_blocked_liker_beats_allowed_poster():
+    d = decide(
+        post(author="Peter Smith", likers=["Blocked Guy"]),
+        f(poster_allow=["Peter"], liker_block=["Blocked Guy"]),
+    )
+    assert d.like is False
+
+
 # --- name matching ----------------------------------------------------------
 
 def test_matching_is_case_insensitive_and_ignores_extra_whitespace():
-    d = decide(post(author="  peter   SMITH \n"), f(mode="stalk", poster_allow=["Peter Smith"]))
+    d = decide(post(author="  peter   SMITH \n"), f(poster_allow=["Peter Smith"]))
     assert d.like
 
 
 def test_matching_is_substring_so_a_first_name_is_enough():
-    assert decide(post(author="Peter Smith"), f(mode="stalk", poster_allow=["Peter"])).like
+    assert decide(post(author="Peter Smith"), f(poster_allow=["Peter"])).like
 
 
 def test_substring_matching_can_over_match():
@@ -133,9 +156,9 @@ def test_substring_matching_can_over_match():
     Kept deliberately, because requiring full names would make the feature
     useless in practice - LinkedIn names carry emoji and credentials.
     """
-    assert decide(post(author="Ann Peterson"), f(mode="stalk", poster_allow=["Peter"])).like
+    assert decide(post(author="Ann Peterson"), f(poster_allow=["Peter"])).like
 
 
 def test_empty_author_does_not_match_an_allow_list():
-    d = decide(post(author=""), f(mode="stalk", poster_allow=["Peter"]))
+    d = decide(post(author=""), f(poster_allow=["Peter"]))
     assert d.like is False

@@ -17,12 +17,10 @@ import yaml
 # tests can point somewhere else.
 CONFIG_DIR = Path(os.environ.get("LINKEDINPD_CONFIG_DIR", "/app/config"))
 
-VALID_MODES = ("all", "except", "stalk")
-
-
 @dataclass
 class Filters:
-    mode: str = "except"
+    # Block lists always win. Empty allow lists like everyone not blocked;
+    # with a name on either allow list, only those people are liked.
     poster_allow: list[str] = field(default_factory=list)
     poster_block: list[str] = field(default_factory=list)
     liker_allow: list[str] = field(default_factory=list)
@@ -60,7 +58,9 @@ def _only_known_keys(raw: dict, cls) -> dict:
     """Drop keys the dataclass does not know about.
 
     A typo in the YAML should not blow up at startup and leave the user staring
-    at a stack trace; it just falls back to the default for that field.
+    at a stack trace; it just falls back to the default for that field. This
+    is also what lets a config written before the `mode` setting was dropped
+    keep loading.
     """
     known = {f.name for f in cls.__dataclass_fields__.values()}
     return {k: v for k, v in (raw or {}).items() if k in known}
@@ -85,17 +85,6 @@ def parse(raw: dict, selectors: dict) -> Config:
     for name in ("poster_allow", "poster_block", "liker_allow", "liker_block"):
         setattr(filters, name, _as_name_list(getattr(filters, name)))
 
-    if filters.mode not in VALID_MODES:
-        raise ValueError(
-            f"filters.mode is {filters.mode!r}, expected one of {VALID_MODES}"
-        )
-    # A stalk list that is empty would silently like nothing forever, which
-    # looks exactly like a broken engine. Catch it here instead.
-    if filters.mode == "stalk" and not (filters.poster_allow or filters.liker_allow):
-        raise ValueError(
-            "filters.mode is 'stalk' but poster_allow and liker_allow are both "
-            "empty, so nothing would ever be liked"
-        )
 
     pacing = Pacing(**_only_known_keys(raw.get("pacing"), Pacing))
     if pacing.min_seconds_between_likes > pacing.max_seconds_between_likes:

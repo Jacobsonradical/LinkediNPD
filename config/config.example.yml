@@ -5,11 +5,11 @@
 # What to like
 # ---------------------------------------------------------------------------
 filters:
-  # How aggressive we are:
-  #   all    - like everything the feed shows us
-  #   except - like everything, minus the block lists below
-  #   stalk  - like nothing, except what matches the allow lists below
-  mode: except
+  # How the four lists below work together:
+  #   - Anyone on a block list is never liked. Block always beats allow.
+  #   - If both allow lists are empty, everything else is liked.
+  #   - If either allow list has a name on it, only posts written by someone on
+  #     poster_allow, or reacted to by someone on liker_allow, are liked.
 
   # Names are matched case-insensitively as substrings, so "Peter" matches
   # "Peter Smith" and also "Peterson". Keep them specific enough to be useful.

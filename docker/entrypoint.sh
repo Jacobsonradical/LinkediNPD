@@ -90,4 +90,9 @@ echo "  LinkedIn login window (one click, no password needed):"
 echo "  $NOVNC_URL"
 echo "===================================================================="
 
+# /tmp survives a restart of the same container, and with it the lock of the
+# X server that was killed. Xvfb then refuses to start ("Server is already
+# active for display 99") and Chromium finds no display on its first try.
+rm -f /tmp/.X99-lock /tmp/.X11-unix/X99
+
 exec supervisord -c /app/docker/supervisord.conf

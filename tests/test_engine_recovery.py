@@ -45,8 +45,10 @@ async def test_failure_relaunches_browser_with_same_profile(tmp_path, monkeypatc
             raise failure
         e.stop()
 
-    async def recovery_wait(seconds, status, detail):
+    async def recovery_wait(seconds, status, detail, hold_while_paused=True):
         assert seconds == 30
+        # The retry must not wait for Resume (see test_engine_waits).
+        assert hold_while_paused is False
         assert status == ERROR
         assert "Browser session failed" in detail
         assert e._page is None

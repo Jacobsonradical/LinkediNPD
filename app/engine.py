@@ -79,7 +79,7 @@ class Engine:
         """
         self.config = config
         self.store.log(
-            f"Settings updated: mode '{config.filters.mode}', "
+            f"Settings updated: {self._filter_summary(config.filters)}, "
             f"{config.pacing.min_seconds_between_likes // 60}-"
             f"{config.pacing.max_seconds_between_likes // 60} min between likes, "
             f"cap {config.pacing.max_likes_per_day}/day",
@@ -124,17 +124,30 @@ class Engine:
             "total_likes": self.store.total_likes(),
             "likes_today": self.store.likes_today(),
             "max_likes_per_day": self.config.pacing.max_likes_per_day,
-            "mode": self.config.filters.mode,
+            "filter_summary": self._filter_summary(self.config.filters),
             "recent_likes": self.store.recent_likes(20),
         }
 
     # -- internal helpers ----------------------------------------------------
 
-    async def _sleep(self, seconds: float, status: str, detail: str) -> None:
+    @staticmethod
+    def _filter_summary(filters) -> str:
+        """One short phrase saying who gets liked under these filters."""
+        allowed = len(filters.poster_allow) + len(filters.liker_allow)
+        if allowed:
+            return f"liking only the allow lists ({allowed} names)"
+        return "liking everyone not blocked"
+
+    async def _sleep(
+        self, seconds: float, status: str, detail: str, hold_while_paused: bool = True
+    ) -> None:
         """Wait, while staying responsive to pause / skip / shutdown.
 
         Time spent paused does not count towards the wait: pausing should hold
         the countdown where it is, not quietly let it run out in the background.
+        The exception is the wait before reopening a failed browser
+        (hold_while_paused=False), which has nothing to do with liking and
+        must run out even while paused.
         """
         self.status = status
         self.detail = detail
@@ -144,7 +157,7 @@ class Engine:
         self._skip_wait.clear()
 
         while remaining > 0 and not self._stopping:
-            if self._paused:
+            if self._paused and hold_while_paused:
                 self.next_action_at = None
                 await self._overlay("Paused", "Resume from the dashboard to continue")
                 await asyncio.sleep(1)
@@ -223,7 +236,10 @@ class Engine:
                     + " - retrying in 30 seconds",
                     "error",
                 )
-                await self._sleep(30, ERROR, self.detail)
+                # Not held by Pause: with "start paused" on, a browser that
+                # failed to open at boot would otherwise sit dead until
+                # someone pressed Resume, with no login window to look at.
+                await self._sleep(30, ERROR, self.detail, hold_while_paused=False)
 
         self.status = STOPPED
         self.detail = "Engine stopped"

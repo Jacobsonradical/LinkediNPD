@@ -26,7 +26,6 @@ SELECTORS = yaml.safe_load(
 
 def f(**kw):
     base = dict(
-        mode="except",
         poster_allow=[], poster_block=[], liker_allow=[], liker_block=[],
         skip_suggested=True,
     )
@@ -75,38 +74,38 @@ async def test_scan_extracts_the_fields_the_filters_rely_on(page):
 
 
 @pytest.mark.asyncio
-async def test_mode_all_skips_ads_already_liked_and_unlikeable(page):
+async def test_no_lists_skips_ads_already_liked_and_unlikeable(page):
     posts = await scan_posts(page, SELECTORS)
-    assert liked_authors(posts, f(mode="all")) == ["Peter Smith", "Anna Jones"]
+    assert liked_authors(posts, f()) == ["Peter Smith", "Anna Jones"]
 
 
 @pytest.mark.asyncio
-async def test_mode_except_honours_the_block_list(page):
+async def test_block_list_is_honoured(page):
     posts = await scan_posts(page, SELECTORS)
     assert liked_authors(posts, f(poster_block=["Peter Smith"])) == ["Anna Jones"]
 
 
 @pytest.mark.asyncio
 async def test_only_like_what_peter_liked(page):
-    """The brief's example: stalk mode following Peter's reactions.
+    """The brief's example: following Peter's reactions.
 
     Peter's own post has nobody reacting in its header, so it is correctly
     left alone; Anna's post is the one he liked.
     """
     posts = await scan_posts(page, SELECTORS)
-    assert liked_authors(posts, f(mode="stalk", liker_allow=["Peter"])) == ["Anna Jones"]
+    assert liked_authors(posts, f(liker_allow=["Peter"])) == ["Anna Jones"]
 
 
 @pytest.mark.asyncio
-async def test_stalk_on_a_poster_picks_only_that_poster(page):
+async def test_allowing_a_poster_picks_only_that_poster(page):
     posts = await scan_posts(page, SELECTORS)
-    assert liked_authors(posts, f(mode="stalk", poster_allow=["Peter"])) == ["Peter Smith"]
+    assert liked_authors(posts, f(poster_allow=["Peter"])) == ["Peter Smith"]
 
 
 @pytest.mark.asyncio
 async def test_suggested_can_be_allowed_back_in(page):
     posts = await scan_posts(page, SELECTORS)
-    assert liked_authors(posts, f(mode="all", skip_suggested=False)) == [
+    assert liked_authors(posts, f(skip_suggested=False)) == [
         "Peter Smith", "Anna Jones", "Ad Corp", "Stranger Danger",
     ]
 

@@ -72,3 +72,14 @@ async def test_pausing_holds_the_countdown():
     t0 = time.monotonic()
     await task
     assert time.monotonic() - t0 >= 1.2
+
+
+@pytest.mark.asyncio
+async def test_browser_retry_wait_runs_out_even_while_paused():
+    """With "start paused" on, a browser that failed to open at boot used to
+    wait for Resume before its 30 second retry, so it never came back."""
+    e = make_engine(start_paused=True)
+    t0 = time.monotonic()
+    await asyncio.wait_for(e._sleep(1.0, "error", "test", hold_while_paused=False), timeout=3)
+    assert 0.9 <= time.monotonic() - t0 < 2.5
+    assert e.is_paused          # the pause itself is untouched
