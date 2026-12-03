@@ -18,6 +18,10 @@ services:
       # So the links the container prints and serves use the ports you chose.
       DASHBOARD_PORT: ${DASHBOARD_PORT:-8765}
       NOVNC_PORT: ${NOVNC_PORT:-6080}
+      # Resolvers used only when the host's DNS stops answering, which happens
+      # when the host changes network or VPN while this is running. Set it
+      # to nothing in .env to turn the fallback off.
+      DNS_FALLBACK: ${DNS_FALLBACK-1.1.1.1 8.8.8.8}
 
     volumes:
       # Chromium profile, like history and the dashboard token. Losing this

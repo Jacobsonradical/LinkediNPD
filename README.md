@@ -198,6 +198,23 @@ sudo docker compose logs --tail 20 linkedinpd
 
 ---
 
+## Changing networks and VPNs
+
+Docker gives a container the host's DNS servers once, when it starts. Move the
+laptop to another network or connect a VPN and those servers can stop
+answering, which used to leave the log full of `ERR_NAME_NOT_RESOLVED`.
+
+The container now keeps two public resolvers (`1.1.1.1` and `8.8.8.8`) as a
+fallback. Your own DNS is always asked first; the fallback only answers when it
+cannot, at a cost of about a second per lookup. Nothing to set up.
+
+To use different resolvers, or none, set `DNS_FALLBACK` in `.env` (see
+`.env.example`) and run `sudo docker compose up -d`. On a network that blocks
+outside DNS the fallback cannot help, and `sudo docker compose restart` is the
+fix.
+
+---
+
 ## Uninstalling
 
 ```bash

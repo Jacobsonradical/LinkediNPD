@@ -41,7 +41,8 @@ RUN useradd --create-home --uid 1000 npd \
     # Xvfb cannot create this itself once we drop to a non-root user.
     && mkdir -p /tmp/.X11-unix \
     && chmod 1777 /tmp/.X11-unix
-USER npd
+# No USER line: the entrypoint starts as root for one job, adding fallback DNS
+# servers to /etc/resolv.conf, and then drops to npd before anything else runs.
 
 EXPOSE 8765 6080
 

@@ -1,6 +1,36 @@
 #!/bin/sh
 set -e
 
+# Docker hands a container the host's DNS servers once, at start. When the
+# host then changes network - a laptop going home, a VPN coming up - those
+# servers can become unreachable and every lookup in here fails until the
+# container is restarted. So list public resolvers after Docker's own: the
+# host's DNS is still asked first, and these only answer when it cannot.
+# This is the one step that needs root, hence the re-exec as npd below.
+if [ "$(id -u)" = "0" ]; then
+    if [ -n "$DNS_FALLBACK" ] && ! grep -q "LinkediNPD fallback" /etc/resolv.conf; then
+        {
+            echo "# LinkediNPD fallback resolvers, see docker/entrypoint.sh"
+            for ns in $DNS_FALLBACK; do
+                # Addresses only, so a stray value cannot smuggle in other
+                # resolv.conf directives.
+                case "$ns" in
+                    *[!0-9a-fA-F:.]*) echo "Ignoring DNS_FALLBACK entry '$ns'" >&2 ;;
+                    *) echo "nameserver $ns" ;;
+                esac
+            done
+            # Without this a dead first resolver costs about 4 seconds per
+            # lookup before the next one is tried.
+            echo "options timeout:1"
+        } >> /etc/resolv.conf || echo "Could not add fallback DNS; carrying on without it" >&2
+    fi
+    # supervisord reopens /dev/stdout by path for its logs, and the container's
+    # output streams belong to root, so hand them over before dropping.
+    chown --dereference npd /proc/self/fd/1 /proc/self/fd/2 2>/dev/null || true
+    export HOME=/home/npd
+    exec setpriv --reuid npd --regid npd --init-groups "$0" "$@"
+fi
+
 # The VNC password guards the one-time login window. It is generated once and
 # kept in the state volume; regenerating it every boot would mean digging a new
 # password out of the logs on every restart.
