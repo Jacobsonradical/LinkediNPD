@@ -64,23 +64,32 @@ You need [Docker Desktop](https://www.docker.com/products/docker-desktop/)
 (Windows 10/11, macOS) or Docker Engine + Compose (Linux). Nothing else — no
 Python, no browser drivers on your machine.
 
+The examples below put the project in your home folder and use `sudo` for
+Docker commands on Linux. With Docker Desktop on Windows or macOS, leave out
+`sudo`. Run the commands one line at a time; if one fails, sort that out before
+going on.
+
 ```bash
+cd ~
 git clone https://github.com/Jacobsonradical/LinkediNPD.git
-cd LinkediNPD
+cd ~/LinkediNPD
 
 # Your settings. Both copies are gitignored, so your lists stay private.
 cp .env.example .env
 cp config/config.example.yml config/config.yml
 
-docker compose up -d --build
+sudo docker compose up -d --build
 ```
+
+Every later `docker compose` command is run from that same `~/LinkediNPD`
+folder.
 
 The first build pulls Chromium and takes a few minutes.
 
 ### Log in, once
 
 ```bash
-docker compose logs linkedinpd
+sudo docker compose logs linkedinpd
 ```
 
 The log prints two links. Open the **dashboard** one
@@ -104,8 +113,8 @@ Everything happens here:
 - **Likes** — today against the daily cap, all-time, and a countdown to the
   next one.
 - **Controls** — **Pause**, **Resume**, **Like now** (skip the wait). Pause is
-  the everyday stop; to shut the whole thing down use `docker compose stop`,
-  and `docker compose up -d` to bring it back.
+  the everyday stop; to shut the whole thing down use `sudo docker compose stop`,
+  and `sudo docker compose up -d` to bring it back.
 - **Settings** — the four name lists (one per line), skip suggested,
   start paused, minutes between likes, daily cap. **Save** validates first and
   refuses anything the engine would refuse at startup; the change applies from
@@ -133,7 +142,7 @@ that file by hand — it is mounted into the container, so a restart is enough,
 no rebuild:
 
 ```bash
-docker compose restart
+sudo docker compose restart
 ```
 
 `config/config.example.yml` documents every field.
@@ -157,9 +166,9 @@ Anything under 60 seconds is rejected at startup on purpose.
 ## Updating
 
 ```bash
-cd LinkediNPD
+cd ~/LinkediNPD
 git pull
-docker compose up -d --build
+sudo docker compose up -d --build
 ```
 
 Your login, your like history and your config all live outside the image, so an
@@ -168,7 +177,7 @@ update never costs you them.
 To check what version is running:
 
 ```bash
-docker compose logs --tail 20 linkedinpd
+sudo docker compose logs --tail 20 linkedinpd
 ```
 
 ---
@@ -176,8 +185,8 @@ docker compose logs --tail 20 linkedinpd
 ## Uninstalling
 
 ```bash
-docker compose down            # stop, keep the session and history
-docker compose down -v         # also delete the LinkedIn session and history
+sudo docker compose down            # stop, keep the session and history
+sudo docker compose down -v         # also delete the LinkedIn session and history
 ```
 
 `-v` drops the volume, which means logging in again next time.
